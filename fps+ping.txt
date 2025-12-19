@@ -1,0 +1,155 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
+local localPlayer = Players.LocalPlayer
+
+-- Переменные для хранения позиции
+local savedPosition = UDim2.new(1, -150, 0, 10)
+
+-- Функция создания дисплея
+local function CreatePerformanceDisplay()
+    -- Удаляем старый дисплей если есть
+    if localPlayer.PlayerGui:FindFirstChild("PerformanceDisplay") then
+        localPlayer.PlayerGui.PerformanceDisplay:Destroy()
+    end
+
+    -- Создаем GUI
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "PerformanceDisplay"
+    ScreenGui.ResetOnSpawn = false
+    ScreenGui.Parent = localPlayer:WaitForChild("PlayerGui")
+
+    -- Основной фрейм
+    local MainFrame = Instance.new("Frame")
+    MainFrame.Size = UDim2.new(0, 140, 0, 60)
+    MainFrame.Position = savedPosition
+    MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    MainFrame.BackgroundTransparency = 0.3
+    MainFrame.BorderSizePixel = 0
+    MainFrame.Active = true
+    MainFrame.Draggable = true
+    MainFrame.Parent = ScreenGui
+
+    -- Стилизация
+    local UICorner = Instance.new("UICorner")
+    UICorner.CornerRadius = UDim.new(0, 8)
+    UICorner.Parent = MainFrame
+
+    local UIStroke = Instance.new("UIStroke")
+    UIStroke.Color = Color3.fromRGB(80, 80, 80)
+    UIStroke.Thickness = 2
+    UIStroke.Parent = MainFrame
+
+    -- Текст Ping
+    local PingText = Instance.new("TextLabel")
+    PingText.Name = "PingText"
+    PingText.Size = UDim2.new(1, -10, 0, 25)
+    PingText.Position = UDim2.new(0, 5, 0, 5)
+    PingText.Text = "Ping: 0ms"
+    PingText.TextColor3 = Color3.fromRGB(255, 255, 255)
+    PingText.BackgroundTransparency = 1
+    PingText.Font = Enum.Font.SourceSansBold
+    PingText.TextSize = 16
+    PingText.TextXAlignment = Enum.TextXAlignment.Left
+    PingText.Parent = MainFrame
+
+    -- Текст FPS
+    local FPSText = Instance.new("TextLabel")
+    FPSText.Name = "FPSText"
+    FPSText.Size = UDim2.new(1, -10, 0, 25)
+    FPSText.Position = UDim2.new(0, 5, 0, 30)
+    FPSText.Text = "FPS: 0"
+    FPSText.TextColor3 = Color3.fromRGB(255, 255, 255)
+    FPSText.BackgroundTransparency = 1
+    FPSText.Font = Enum.Font.SourceSansBold
+    FPSText.TextSize = 16
+    FPSText.TextXAlignment = Enum.TextXAlignment.Left
+    FPSText.Parent = MainFrame
+
+    -- Сохранение позиции при перемещении
+    MainFrame.DragStopped:Connect(function()
+        savedPosition = MainFrame.Position
+    end)
+
+    -- Переменные для FPS
+    local frameCount = 0
+    local lastTime = tick()
+
+    -- Функция обновления показателей
+    local function UpdatePerformance()
+        -- Обновление Ping
+        local pingSuccess, pingValue = pcall(function()
+            return math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())
+        end)
+        
+        local ping = pingSuccess and pingValue or 0
+        
+        -- Цвет Ping в зависимости от значения
+        local pingColor
+        if ping < 50 then
+            pingColor = Color3.fromRGB(0, 255, 0)     -- отличный
+        elseif ping < 100 then
+            pingColor = Color3.fromRGB(150, 255, 0)   -- хороший
+        elseif ping < 150 then
+            pingColor = Color3.fromRGB(255, 255, 0)   -- средний
+        elseif ping < 200 then
+            pingColor = Color3.fromRGB(255, 150, 0)   -- плохой
+        else
+            pingColor = Color3.fromRGB(255, 0, 0)     -- ужасный
+        end
+        
+        PingText.Text = "Ping: " .. ping .. "ms"
+        PingText.TextColor3 = pingColor
+
+        -- Обновление FPS
+        frameCount = frameCount + 1
+        local currentTime = tick()
+        
+        if currentTime - lastTime >= 1 then
+            local fps = math.floor(frameCount / (currentTime - lastTime))
+            frameCount = 0
+            lastTime = currentTime
+            
+            -- Цвет FPS в зависимости от значения
+            local fpsColor
+            if fps >= 60 then
+                fpsColor = Color3.fromRGB(0, 255, 0)     -- отличный
+            elseif fps >= 45 then
+                fpsColor = Color3.fromRGB(150, 255, 0)   -- хороший
+            elseif fps >= 30 then
+                fpsColor = Color3.fromRGB(255, 255, 0)   -- средний
+            elseif fps >= 20 then
+                fpsColor = Color3.fromRGB(255, 150, 0)   -- плохой
+            else
+                fpsColor = Color3.fromRGB(255, 0, 0)     -- ужасный
+            end
+            
+            FPSText.Text = "FPS: " .. fps
+            FPSText.TextColor3 = fpsColor
+        end
+    end
+
+    -- Запуск обновления
+    RunService.Heartbeat:Connect(UpdatePerformance)
+
+    return MainFrame
+end
+
+-- Создаем дисплей при запуске
+CreatePerformanceDisplay()
+
+-- Восстановление после респавна
+localPlayer.CharacterAdded:Connect(function()
+    task.delay(2, function()
+        CreatePerformanceDisplay()
+    end)
+end)
+
+-- Защита от потери дисплея
+RunService.Heartbeat:Connect(function()
+    if not localPlayer.PlayerGui:FindFirstChild("PerformanceDisplay") then
+        CreatePerformanceDisplay()
+    end
+end)
+
+print("Performance Display активирован! Двигайте панель куда удобно.")
